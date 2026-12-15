@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d1026">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>双双专属抽奖</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; min-height: 100vh;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(255, 200, 110, .30), transparent 55%),
+      radial-gradient(ellipse at 10% 40%, rgba(120, 90, 240, .22), transparent 50%),
+      radial-gradient(ellipse at 90% 70%, rgba(255, 90, 140, .16), transparent 55%),
+      linear-gradient(180deg, #141a3e 0%, #0d1026 60%, #090c1e 100%);
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    color: #f4ecd8;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px 0;
+  }
+  .page { width: 100%; max-width: 430px; padding: 0 22px; position: relative; z-index: 1; }
+
+  .spark {
+    position: fixed; border-radius: 50%; pointer-events: none;
+    background: #ffe3a3; opacity: .5; box-shadow: 0 0 8px 2px rgba(255, 227, 163, .6);
+    animation: twinkle 2.4s ease-in-out infinite;
+  }
+  @keyframes twinkle { 0%,100% { opacity: .15; transform: scale(.8); } 50% { opacity: .7; transform: scale(1.2); } }
+
+  .head { text-align: center; margin-bottom: 24px; }
+  .title {
+    font-size: 36px; font-weight: 900; letter-spacing: 2px;
+    background: linear-gradient(90deg, #ffe9b8, #f3ca78 45%, #ffa6be);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { font-size: 13px; color: #a9a5bd; margin-top: 8px; letter-spacing: 1px; }
+
+  .wheel-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; margin: 0 auto 26px; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .pointer {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -100%) translateY(-2px);
+    width: 0; height: 0;
+    border-left: 16px solid transparent; border-right: 16px solid transparent;
+    border-top: 30px solid #ff8aa6;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,.45));
+    transform-origin: 50% 100%;
+    z-index: 4;
+  }
+  .hub {
+    position: absolute; top: 50%; left: 50%; width: 82px; height: 82px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: linear-gradient(160deg, #ffe9b8, #e2b25a);
+    box-shadow: 0 4px 14px rgba(0,0,0,.45), inset 0 0 0 4px rgba(255,255,255,.35);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 27px; font-weight: 900; color: #2b1a08; letter-spacing: 1px;
+    z-index: 3; user-select: none;
+  }
+  .ring {
+    position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 2;
+    box-shadow: 0 0 0 8px rgba(243, 202, 120, .22), 0 0 40px rgba(255, 200, 110, .18);
+  }
+
+  .btn {
+    width: 100%; padding: 19px 0; border: none; border-radius: 18px; cursor: pointer;
+    font-size: 21px; font-weight: 900; letter-spacing: 4px; color: #2a1a06;
+    background: linear-gradient(135deg, #ffe7b0 0%, #f3c468 55%, #e8a441 100%);
+    box-shadow: 0 10px 24px rgba(240, 180, 80, .35), inset 0 1px 0 rgba(255,255,255,.55);
+    transition: transform .12s ease, box-shadow .12s ease, opacity .2s ease;
+    font-family: inherit;
+  }
+  .btn:active:not(:disabled) { transform: scale(.97); box-shadow: 0 4px 12px rgba(240,180,80,.28); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.used { background: #3b3f5c; color: #c9c6d6; box-shadow: none; opacity: 1; }
+
+  .mask {
+    position: fixed; inset: 0; background: rgba(5, 7, 18, .78); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    opacity: 0; pointer-events: none; transition: opacity .3s ease; z-index: 50;
+  }
+  .mask.show { opacity: 1; pointer-events: auto; }
+  .result {
+    width: 100%; max-width: 340px; border-radius: 26px; padding: 34px 26px 26px; text-align: center;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(255, 214, 128, .30), transparent 65%),
+      linear-gradient(180deg, #222a57 0%, #141938 100%);
+    border: 1px solid rgba(243, 202, 120, .45);
+    box-shadow: 0 24px 60px rgba(0,0,0,.6);
+    transform: scale(.86) translateY(14px); transition: transform .34s cubic-bezier(.2,1.3,.4,1);
+  }
+  .mask.show .result { transform: scale(1) translateY(0); }
+  .result .tag { font-size: 14px; color: #f3ca78; letter-spacing: 4px; font-weight: 700; }
+  .result .prize {
+    margin: 18px 0 8px; font-size: 38px; font-weight: 900; letter-spacing: 2px; line-height: 1.25;
+    background: linear-gradient(90deg, #ffe9b8, #f3ca78 50%, #ffa6be);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    word-break: break-all;
+  }
+  .result .desc { font-size: 14px; color: #bdb8cf; line-height: 1.7; margin-bottom: 18px; }
+  .result .code { font-size: 12px; color: #6f6c85; letter-spacing: 1px; margin-bottom: 20px; }
+  .result .ok {
+    width: 100%; padding: 16px 0; border: none; border-radius: 14px; cursor: pointer;
+    font-size: 17px; font-weight: 800; color: #2a1a06; font-family: inherit;
+    background: linear-gradient(135deg, #ffe7b0, #f3c468);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div class="title">双双专属抽奖</div>
+    <div class="sub">双双天天开心</div>
+  </div>
+
+  <div class="wheel-wrap">
+    <div class="ring"></div>
+    <canvas id="wheel" width="760" height="760"></canvas>
+    <div class="pointer" id="pointer"></div>
+    <div class="hub" id="hub">抽奖</div>
+  </div>
+
+  <button class="btn" id="btn">开始抽奖</button>
+</div>
+
+<div class="mask" id="mask">
+  <div class="result">
+    <div class="tag">恭喜你抽中</div>
+    <div class="prize" id="rPrize">—</div>
+    <div class="desc" id="rDesc">截图保存这张结果页面，找发起人兑奖。</div>
+    <div class="code" id="rCode">—</div>
+    <button class="ok" id="okBtn">知道了</button>
+  </div>
+</div>
+
+<script>
+/* ============ 这一份是给谁的 ============ */
+/* 抽奖码从网址里读：?code=SS-XXXXXX */
+function readParam(name) {
+  try { return new URLSearchParams(location.search).get(name) || ''; } catch (e) { return ''; }
+}
+const MY_CODE = (readParam('code') || '').trim().toUpperCase();
+const NAMES = { 'SS-8J3PQW':'1号','SS-D6JP37':'2号','SS-DDWF6F':'3号','SS-ENG543':'4号',
+  'SS-FSARG7':'5号','SS-HBPQVR':'6号','SS-JYLK8F':'7号','SS-NCBP77':'8号',
+  'SS-Q4L5NQ':'9号','SS-QY9WB5':'10号','SS-ST39T6':'11号','SS-UVP2N2':'12号' };
+const MY_LABEL = NAMES[MY_CODE] || '抽奖';
+
+/* ============ 奖品 ============ */
+const PRIZES = [
+  { name: '20 元',  weight: 25, desc: '凭这张截图找发起人领取 20 元红包。' },
+  { name: '52 元',  weight: 25, desc: '凭这张截图找发起人领取 52 元红包。' },
+  { name: '88 元',  weight: 25, desc: '凭这张截图找发起人领取 88 元红包。' },
+  { name: '100 元', weight: 25, desc: '凭这张截图找发起人领取 100 元红包。' }
+];
+
+/* ============ 抽过就锁住 ============ */
+const STORE_KEY = 'ss_offline_' + MY_CODE;
+function getSaved() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { return null; }
+}
+function savePrize(name) {
+  const rec = { prize: name, time: Date.now(), code: MY_CODE };
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(rec)); } catch (e) {}
+  return rec;
+}
+
+/* ============ 画转盘 ============ */
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const SIZE = 760, CX = SIZE / 2, CY = SIZE / 2, R = CX - 26;
+const N = PRIZES.length;
+const SEG = (Math.PI * 2) / N;
+const COLORS = ['#ffd27a', '#ff9db5', '#8fb8ff', '#ffb86b', '#a6e3a1', '#d2a8ff'];
+const TEXT_COLORS = ['#3a2205', '#4a1020', '#0f2352', '#4a2400', '#0e3a14', '#2a0e4a'];
+
+function drawWheel(rotation) {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  ctx.save();
+  ctx.translate(CX, CY);
+  ctx.rotate(rotation);
+  for (let i = 0; i < N; i++) {
+    const a0 = i * SEG - Math.PI / 2 - SEG / 2;
+    const a1 = a0 + SEG;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, R, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length];
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.stroke();
+
+    const mid = a0 + SEG / 2;
+    const txt = PRIZES[i].name;
+    const tx = Math.cos(mid) * R * 0.56;
+    const ty = Math.sin(mid) * R * 0.56;
+    const availW = 2 * R * 0.56 * Math.sin(SEG / 2) * 0.86;
+    let fs = N <= 4 ? 54 : 38;
+    ctx.font = `900 ${fs}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    const tw = ctx.measureText(txt).width;
+    if (tw > availW) {
+      fs = Math.max(20, Math.floor(fs * availW / tw));
+      ctx.font = `900 ${fs}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    }
+    ctx.fillStyle = TEXT_COLORS[i % TEXT_COLORS.length];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, tx, ty);
+  }
+  ctx.beginPath(); ctx.arc(0, 0, R + 10, 0, Math.PI * 2);
+  ctx.lineWidth = 14; ctx.strokeStyle = '#f3ca78'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, R + 20, 0, Math.PI * 2);
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke();
+  ctx.restore();
+}
+
+/* ============ 抽中哪个：按权重随机 ============ */
+function pickWeighted() {
+  const total = PRIZES.reduce((s, p) => s + (p.weight ?? 1), 0);
+  let r = (crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * total;
+  for (let i = 0; i < N; i++) {
+    r -= (PRIZES[i].weight ?? 1);
+    if (r < 0) return i;
+  }
+  return N - 1;
+}
+
+let rotation = 0, spinning = false, locked = false;
+const DURATION = 4200;
+
+function targetRotationFor(i) {
+  const base = -i * SEG;
+  let target = base - (rotation % (Math.PI * 2));
+  while (target < rotation + 6 * Math.PI * 2) target += Math.PI * 2;
+  return target;
+}
+function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
+
+function spin() {
+  if (spinning || locked) return;
+  const idx = pickWeighted();
+  const from = rotation, to = targetRotationFor(idx);
+  const t0 = performance.now();
+  spinning = true;
+  btn.disabled = true;
+  btn.textContent = '转动中…';
+  hub.style.opacity = '.65';
+
+  let done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    rotation = to % (Math.PI * 2);
+    drawWheel(rotation);
+    const rec = savePrize(PRIZES[idx].name);
+    spinning = false;
+    lockUI(rec);
+    showResult(rec);
+  }
+
+  function tick(now) {
+    if (done) return;
+    const p = Math.min(1, (now - t0) / DURATION);
+    rotation = from + (to - from) * easeOutQuart(p);
+    drawWheel(rotation);
+    if (p < 1) requestAnimationFrame(tick);
+    else finish();
+  }
+  requestAnimationFrame(tick);
+  // 兜底：切到后台时 rAF 会暂停，靠这个保证一定会结算
+  setTimeout(finish, DURATION + 900);
+}
+
+function lockUI(rec) {
+  locked = true;
+  btn.disabled = true;
+  btn.classList.add('used');
+  btn.textContent = '已抽过 · 不能重复';
+  hub.style.opacity = '.65';
+  hub.textContent = '已抽';
+}
+
+function showResult(rec) {
+  const p = PRIZES.find(x => x.name === rec.prize);
+  document.getElementById('rPrize').textContent = rec.prize;
+  document.getElementById('rDesc').textContent = p ? p.desc : '凭这张截图找发起人兑奖。';
+  document.getElementById('rCode').textContent = MY_LABEL + ' · ' + MY_CODE;
+  mask.classList.add('show');
+}
+
+/* ============ 初始化 ============ */
+const btn = document.getElementById('btn');
+const hub = document.getElementById('hub');
+const mask = document.getElementById('mask');
+
+drawWheel(rotation);
+
+if (!MY_CODE) {
+  document.querySelector('.sub').textContent = '请用发起人给你的专属二维码打开';
+  btn.disabled = true;
+  btn.textContent = '缺少抽奖码';
+  btn.classList.add('used');
+  throw new Error('no code');
+}
+
+const saved = getSaved();
+if (saved) {
+  lockUI(saved);
+  setTimeout(() => showResult(saved), 400);
+}
+
+btn.addEventListener('click', spin);
+document.getElementById('okBtn').addEventListener('click', () => mask.classList.remove('show'));
+
+(function stars() {
+  for (let i = 0; i < 18; i++) {
+    const s = document.createElement('div');
+    s.className = 'spark';
+    const sz = 2 + Math.random() * 3;
+    s.style.width = sz + 'px'; s.style.height = sz + 'px';
+    s.style.left = (Math.random() * 100) + 'vw';
+    s.style.top = (Math.random() * 100) + 'vh';
+    s.style.animationDelay = (Math.random() * 3) + 's';
+    document.body.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>
